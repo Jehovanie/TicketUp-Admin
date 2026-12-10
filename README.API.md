@@ -201,10 +201,13 @@ est affiché tel quel dans le formulaire.
 | `GET /events/{id}` (et réponses de `POST` / `PATCH`) | toutes |
 | `GET /events`, `/events/me`, `/events/search`, `/events/category/{id}`, `/organizers/{id}/events` | au plus une, l'image principale |
 
+L'API ne renvoie jamais l'original envoyé, mais une **version WebP optimisée** :
+`thumbnail` (150 × 150, recadrée) dans les listes, `medium` (≤ 800 × 800) dans le détail.
+
 ```json
-{ "id": 7, "position": 0, "key": "events/42/…-affiche.jpg",
-  "path": "/ticket-up-bucket/events/42/…-affiche.jpg",
-  "originalName": "affiche.jpg", "mimeType": "image/jpeg", "size": 48213 }
+{ "id": 7, "position": 0, "variant": "thumbnail",
+  "path": "/ticket-up-bucket/events/42/…-affiche/thumbnail.webp",
+  "width": 150, "height": 150, "originalName": "affiche.jpg" }
 ```
 
 `path` n'a **pas d'hôte** : l'adresse de MinIO dépend du client. `EventsService` complète

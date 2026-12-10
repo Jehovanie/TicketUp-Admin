@@ -5,23 +5,29 @@
  * calculée par `EventsService` : `environment.imageBaseUrl` + `path`. Les
  * images d'événement sont publiques en lecture : pas d'expiration.
  *
- * Le détail (`GET /events/{id}`) renvoie toutes les images ; les listes
- * (`/events`, `/events/me`, …) au plus une, l'image principale.
+ * L'API ne renvoie jamais l'original envoyé, mais une **version WebP
+ * optimisée**, adaptée à l'écran :
+ * - listes (`/events`, `/events/me`, …) : au plus une image, l'image
+ *   principale, en `thumbnail` (150 × 150, recadrée) ;
+ * - détail (`GET /events/{id}`) : toutes les images, en `medium` (≤ 800 × 800).
  */
+export type EventImageVariant = 'thumbnail' | 'medium' | 'large';
+
 export interface IEventImage {
   id: number;
   /** 0 = image principale. */
   position: number;
-  /** Clé de l'objet dans le stockage S3, ex. `events/42/…-affiche.jpg`. */
-  key: string;
-  /** Chemin public renvoyé par l'API, sans hôte : `/<bucket>/events/42/…-affiche.jpg`. */
+  /** Version renvoyée : `thumbnail` dans les listes, `medium` dans le détail. */
+  variant: EventImageVariant;
+  /** Chemin public renvoyé par l'API, sans hôte : `/<bucket>/events/42/…-affiche/thumbnail.webp`. */
   path: string;
   /** Calculée côté client (`EventsService`) : `environment.imageBaseUrl` + `path`. */
   url: string;
+  /** Dimensions réelles de la version, en pixels. */
+  width: number;
+  height: number;
+  /** Nom du fichier envoyé (texte alternatif). */
   originalName: string;
-  mimeType: string;
-  /** Taille en octets. */
-  size: number;
 }
 
 /** Règles d'envoi, identiques à celles de l'API (BR-EVT-09). */
