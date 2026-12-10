@@ -8,6 +8,7 @@ import {
 import { ICategory } from "./category.interface";
 import { EventPeriod, EventPublication, EventSort, IEvent, IEventFilters, IUpdateEventPayload } from "./event.interface";
 import { IEventStatusDetail, IEventStatusTicket } from "./event-status.interface";
+import { IEventImage } from "./event-image.interface";
 import {
   ICreateOrganizerPayload,
   IMyOrganizations,
@@ -42,6 +43,7 @@ export type {
   EventSort,
   IEvent,
   IEventFilters,
+  IEventImage,
   IUpdateEventPayload,
   IEventStatusDetail,
   IEventStatusTicket,
@@ -70,3 +72,5 @@ export type {
   ITicketType,
   IUser
 };
+
+export { EVENT_IMAGE_RULES } from "./event-image.interface";

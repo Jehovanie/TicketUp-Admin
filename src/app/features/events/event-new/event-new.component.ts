@@ -1,4 +1,4 @@
-import { ICategory, IEvent } from '@/app/_core/model';
+import { EVENT_IMAGE_RULES, ICategory, IEvent } from '@/app/_core/model';
 import { ILocation } from '@/app/_core/model/location.interface';
 import { IOrganizer } from '@/app/_core/model/organizer.interface';
 import { CategoryService } from '@/app/_core/services/category/category.service';
@@ -12,7 +12,8 @@ import {
 } from '@/app/_shared/components/search-select/search-select.component';
 import { AriaryPipe } from '@/app/_shared/pipes/ariary.pipe';
 import { CommonModule } from '@angular/common';
-import { Component, computed, OnInit, signal, Signal, WritableSignal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, OnDestroy, OnInit, signal, Signal, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { NotificationService } from '@/app/_shared/services/notification.service';
@@ -24,6 +25,13 @@ type TicketDraft = {
   name: WritableSignal<string>;
   price: WritableSignal<number>;
   size: WritableSignal<number>;
+};
+
+/** Image choisie, pas encore envoyée. `previewUrl` : URL locale (`blob:`) pour l'aperçu. */
+type ImageDraft = {
+  id: number;
+  file: File;
+  previewUrl: string;
 };
 
 /** Une entrée de la liste de complétion affichée dans le récapitulatif. */
@@ -49,14 +57,15 @@ type ChecklistItem = {
   },
   styles: ``
 })
-export class EventNewComponent implements OnInit {
+export class EventNewComponent implements OnInit, OnDestroy {
   event!: {
     title: WritableSignal<string>;
     description: WritableSignal<string>;
     /** Format `yyyy-MM-ddTHH:mm` (valeur brute d'un input datetime-local). */
     startedAt: WritableSignal<string>;
     endAt: WritableSignal<string>;
-    imageUrl: WritableSignal<string[]>;
+    /** Dans l'ordre d'envoi : la première est l'image principale. */
+    images: WritableSignal<ImageDraft[]>;
 
     locationId: WritableSignal<number | null>;
     locationName: WritableSignal<string | null>;
@@ -130,6 +139,13 @@ export class EventNewComponent implements OnInit {
 
   /** Identifiant local des lignes de tarif (jamais un aléatoire : risque de collision). */
   private nextTicketId = 1;
+  private nextImageId = 1;
+
+  readonly imageRules = EVENT_IMAGE_RULES;
+  readonly maxImageSizeMb = EVENT_IMAGE_RULES.maxSizeBytes / (1024 * 1024);
+
+  /** Fichiers refusés au dernier choix, avec la raison (affichés sous le champ). */
+  readonly imageErrors = signal<string[]>([]);
 
   constructor(
     private eventsService: EventsService,
@@ -146,7 +162,7 @@ export class EventNewComponent implements OnInit {
       description: signal<string>(''),
       startedAt: signal<string>(''),
       endAt: signal<string>(''),
-      imageUrl: signal<string[]>([]),
+      images: signal<ImageDraft[]>([]),
 
       tickets: signal<TicketDraft[]>([]),
 
@@ -310,9 +326,65 @@ export class EventNewComponent implements OnInit {
     this.event.categoryColor.set('#3ab7bf');
   }
 
-  setImageUrl(url: string) {
-    const trimmed = url.trim();
-    this.event.imageUrl.set(trimmed.length > 0 ? [trimmed] : []);
+  // ---------------------------------------------------------------- Images
+
+  /**
+   * Ajoute les fichiers choisis, en appliquant les règles de l'API (type,
+   * taille, 3 au plus) : un fichier refusé est signalé tout de suite, plutôt
+   * que de faire échouer tout l'envoi. Le contrôle reste fait par le serveur,
+   * sur le contenu réel du fichier.
+   */
+  onImagesSelected(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    // Vider l'input permet de re-choisir le même fichier après l'avoir retiré.
+    input.value = '';
+
+    const errors: string[] = [];
+    const accepted: ImageDraft[] = [];
+    let free = EVENT_IMAGE_RULES.maxCount - this.event.images().length;
+
+    for (const file of files) {
+      if (!EVENT_IMAGE_RULES.acceptedTypes.includes(file.type)) {
+        errors.push(`« ${file.name} » : seuls les formats JPEG, PNG et WebP sont acceptés.`);
+      } else if (file.size > EVENT_IMAGE_RULES.maxSizeBytes) {
+        errors.push(`« ${file.name} » dépasse ${this.maxImageSizeMb} Mo.`);
+      } else if (free <= 0) {
+        errors.push(`« ${file.name} » ignorée : ${EVENT_IMAGE_RULES.maxCount} images au maximum.`);
+      } else {
+        accepted.push({ id: this.nextImageId++, file, previewUrl: URL.createObjectURL(file) });
+        free--;
+      }
+    }
+
+    this.event.images.update((images) => [...images, ...accepted]);
+    this.imageErrors.set(errors);
+  }
+
+  removeImage(imageId: number) {
+    const image = this.event.images().find((item) => item.id === imageId);
+    if (image) {
+      URL.revokeObjectURL(image.previewUrl);
+    }
+    this.event.images.update((images) => images.filter((item) => item.id !== imageId));
+    this.imageErrors.set([]);
+  }
+
+  /** Passe l'image en tête : c'est elle que les listes afficheront. */
+  makeMainImage(imageId: number) {
+    this.event.images.update((images) => {
+      const image = images.find((item) => item.id === imageId);
+      return image ? [image, ...images.filter((item) => item.id !== imageId)] : images;
+    });
+  }
+
+  /** Aperçu de l'image principale (récapitulatif). */
+  readonly mainImagePreview = computed<string | null>(
+    () => this.event.images()[0]?.previewUrl ?? null
+  );
+
+  ngOnDestroy() {
+    // Les URL `blob:` retiennent le fichier en mémoire tant qu'elles ne sont pas libérées.
+    this.event?.images().forEach((image) => URL.revokeObjectURL(image.previewUrl));
   }
 
   // ------------------------------------------------------------- Validation
@@ -417,9 +489,8 @@ export class EventNewComponent implements OnInit {
       // L'input renvoie `yyyy-MM-ddTHH:mm` : on repasse en ISO pour l'API.
       startedAt: new Date(this.event.startedAt()),
       endAt: new Date(this.event.endAt()),
-      // Ignoré par `EventInputDenormalizer` aujourd'hui ; conservé pour le jour
-      // où l'API lira le champ (l'entité possède déjà la colonne).
-      imageUrl: this.event.imageUrl(),
+      // Les images ne vont pas dans ce JSON : elles partent en fichiers
+      // (`multipart/form-data`), voir `EventsService.createEvent()`.
       // `status` n'est pas lu non plus : le constructeur de l'entité le fixe à false.
       location,
       category,
@@ -430,6 +501,22 @@ export class EventNewComponent implements OnInit {
 
 
   
+
+  /**
+   * Les refus métier de l'API (`400` image refusée, `403` non-membre, `503`
+   * stockage indisponible…) portent un message en français prêt à afficher.
+   * Rien n'est créé dans ces cas : la saisie reste là pour corriger.
+   */
+  private errorMessage(error: HttpErrorResponse): string {
+    const message = (error.error as { message?: unknown } | null)?.message;
+    if (typeof message === 'string' && message.trim() !== '' && error.status >= 400 && error.status !== 401) {
+      return message;
+    }
+    if (error.status === 413) {
+      return 'Les images sont trop lourdes pour le serveur : réduisez leur taille ou leur nombre.';
+    }
+    return "La création a échoué. Vérifiez les informations puis réessayez.";
+  }
 
   onSubmit() {
     this.submitted.set(true);
@@ -445,7 +532,9 @@ export class EventNewComponent implements OnInit {
 
     this.isSubmitting.set(true);
 
-    this.eventsService.createEvent(this.createDataMapping()).subscribe({
+    const images = this.event.images().map((image) => image.file);
+
+    this.eventsService.createEvent(this.createDataMapping(), images).subscribe({
       next: (createdEvent) => {
         this.isSubmitting.set(false);
 
@@ -460,12 +549,10 @@ export class EventNewComponent implements OnInit {
         const createdId = createdEvent?.id;
         this.router.navigate(createdId ? ['/events', createdId] : ['/events']);
       },
-      error: (error) => {
+      error: (error: HttpErrorResponse) => {
         console.error("Erreur lors de la création de l'événement:", error);
         this.isSubmitting.set(false);
-        this.submitError.set(
-          "La création a échoué. Vérifiez les informations puis réessayez."
-        );
+        this.submitError.set(this.errorMessage(error));
       },
     });
   }

@@ -182,6 +182,38 @@ Pas d'enveloppe `data` :
 racine, ou un corps vide. `EventsService.unwrap()` traite les trois cas ; ne
 présumez pas de la forme sur une écriture.
 
+### e. Images d'événement
+
+**Envoi** — `POST /events` accepte de 0 à 3 images (JPEG, PNG, WebP, 5 Mo max chacune) en
+`multipart/form-data` : un champ `data` contenant le JSON habituel de l'événement, et les
+fichiers dans `images[]`. L'ordre d'envoi fixe la position : la première est l'image
+principale. Sans image, le JSON simple reste utilisé. `AppService.postForm()` n'écrit
+**pas** de `Content-Type` : le navigateur doit le poser lui-même avec son `boundary`.
+Les règles sont dans `EVENT_IMAGE_RULES` (`_core/model/event-image.interface.ts`) ; l'API
+les revérifie sur le contenu réel des fichiers. Tout ou rien : une image refusée (`400`)
+ou un stockage indisponible (`503`) n'enregistre aucun événement, et le message de l'API
+est affiché tel quel dans le formulaire.
+
+**Lecture** — `IEvent.images: IEventImage[]`, triées par `position` :
+
+| Endpoint | Images renvoyées |
+| --- | --- |
+| `GET /events/{id}` (et réponses de `POST` / `PATCH`) | toutes |
+| `GET /events`, `/events/me`, `/events/search`, `/events/category/{id}`, `/organizers/{id}/events` | au plus une, l'image principale |
+
+```json
+{ "id": 7, "position": 0, "key": "events/42/…-affiche.jpg",
+  "path": "/ticket-up-bucket/events/42/…-affiche.jpg",
+  "originalName": "affiche.jpg", "mimeType": "image/jpeg", "size": 48213 }
+```
+
+`path` n'a **pas d'hôte** : l'adresse de MinIO dépend du client. `EventsService` complète
+chaque image avec `url = environment.imageBaseUrl + path` (`withImageUrls()`,
+`_core/services/events/event-image-url.ts`) ; les composants n'utilisent que `image.url`.
+`imageBaseUrl` vaut `http://localhost:9000` en développement — à renseigner par
+environnement. Les images d'événement sont publiques en lecture : pas de signature ni
+d'expiration.
+
 ---
 
 ## 4. Authentification (JWT)
@@ -266,7 +298,7 @@ Toutes les URL ci-dessous sont **relatives à `environment.apiUrl`**.
 | `getAllEvents(page, itemsPerPage)` | `GET /events` | `IPaginated<IEvent>` |
 | `getMyEvents(page, itemsPerPage)` | `GET /events/me` (ou `/events` si super admin) | `IPaginated<IEvent>` |
 | `getEvent(id)` | `GET /events/{id}` | `IEvent` |
-| `createEvent(event)` | `POST /events` | `IEvent \| null` |
+| `createEvent(event, images?)` | `POST /events` (JSON, ou multipart avec `images[]`) | `IEvent \| null` |
 | `updateEvent(id, event)` | `PUT /events/{id}` | `IEvent \| null` |
 | `deleteEvent(id)` | `DELETE /events/{id}` | `void` |
 | `getDetailStatusEvent(id)` | `GET /admin/events/{id}` | `IEventStatusDetail` |

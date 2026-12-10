@@ -5,6 +5,7 @@ import { AppService } from '../AppService';
 import { IApiResponse, IEvent, IEventFilters, IUpdateEventPayload, IEventStatusDetail, IPaginated } from '../../model';
 import { map, Observable } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { withImageUrls } from './event-image-url';
 
 /** Nombre d'événements demandés par défaut au serveur. */
 export const DEFAULT_EVENTS_PER_PAGE = 12;
@@ -29,7 +30,7 @@ export class EventsService extends AppService {
     const params = this.listParams(page, itemsPerPage, filters);
 
     return this.get<IApiResponse<IPaginated<IEvent>>>('/events', params).pipe(
-      map((response) => response.data)
+      map((response) => this.withPageImageUrls(response.data))
     );
   }
 
@@ -56,7 +57,7 @@ export class EventsService extends AppService {
     const params = this.listParams(page, itemsPerPage, filters);
 
     return this.get<IApiResponse<IPaginated<IEvent>>>('/events/me', params).pipe(
-      map((response) => response.data)
+      map((response) => this.withPageImageUrls(response.data))
     );
   }
 
@@ -75,7 +76,7 @@ export class EventsService extends AppService {
 
   getEvent(eventID: string | number): Observable<IEvent> {
     return this.get<IApiResponse<IEvent>>(`/events/${eventID}`).pipe(
-      map((response) => response.data)
+      map((response) => withImageUrls(response.data))
     );
   }
 
@@ -85,8 +86,22 @@ export class EventsService extends AppService {
    * vide. On déballe donc sans supposer la forme — sinon le résultat est
    * `undefined` et le composant appelant plante sur `createdEvent.title`.
    */
-  createEvent(event: IEvent): Observable<IEvent | null> {
-    return this.post<IApiResponse<IEvent> | IEvent | null>('/events', event).pipe(
+  createEvent(event: IEvent, images: File[] = []): Observable<IEvent | null> {
+    // Sans image : JSON simple, comme avant. Avec : multipart, le JSON de
+    // l'événement dans le champ `data` et les fichiers dans `images[]`
+    // (0 à 3, JPEG/PNG/WebP, 5 Mo max — l'ordre d'envoi fixe la position,
+    // la première est l'image principale).
+    if (images.length === 0) {
+      return this.post<IApiResponse<IEvent> | IEvent | null>('/events', event).pipe(
+        map((response) => this.unwrap(response))
+      );
+    }
+
+    const form = new FormData();
+    form.append('data', JSON.stringify(event));
+    images.forEach((file) => form.append('images[]', file, file.name));
+
+    return this.postForm<IApiResponse<IEvent> | IEvent | null>('/events', form).pipe(
       map((response) => this.unwrap(response))
     );
   }
@@ -113,9 +128,14 @@ export class EventsService extends AppService {
       return null;
     }
     if (typeof response === 'object' && 'data' in response) {
-      return (response as IApiResponse<IEvent>).data ?? null;
+      return withImageUrls((response as IApiResponse<IEvent>).data ?? null);
     }
-    return response as IEvent;
+    return withImageUrls(response as IEvent);
+  }
+
+  /** L'API renvoie des chemins d'image sans hôte : on complète les URL ici, une fois pour toutes. */
+  private withPageImageUrls(page: IPaginated<IEvent>): IPaginated<IEvent> {
+    return { ...page, items: page.items.map((event) => withImageUrls(event)) };
   }
 
   deleteEvent(eventID: string | number): Observable<void> {

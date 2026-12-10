@@ -18,14 +18,16 @@
           'from-gray-500 to-gray-400': getStatusKey(event) === 'past'
         }"
       >
+        <!-- Les listes ne renvoient que l'image principale (au plus une) -->
         <img
-          *ngIf="event.imageUrl && event.imageUrl.length > 0"
-          [src]="event.imageUrl[0]"
+          *ngIf="event.images?.[0]?.url as cover"
+          [src]="cover"
           [alt]="event.title"
+          loading="lazy"
           class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <svg
-          *ngIf="!event.imageUrl || event.imageUrl.length === 0"
+          *ngIf="!event.images?.[0]?.url"
           class="absolute -bottom-4 -right-3 h-28 w-28 text-white/15"
           fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24"
         >
@@ -138,14 +140,16 @@
           'from-gray-500 to-gray-400': getStatusKey(event) === 'past'
         }"
       >
+        <!-- Les listes ne renvoient que l'image principale (au plus une) -->
         <img
-          *ngIf="event.imageUrl && event.imageUrl.length > 0"
-          [src]="event.imageUrl[0]"
+          *ngIf="event.images?.[0]?.url as cover"
+          [src]="cover"
           [alt]="event.title"
+          loading="lazy"
           class="w-full h-full object-cover"
         />
         <svg
-          *ngIf="!event.imageUrl || event.imageUrl.length === 0"
+          *ngIf="!event.images?.[0]?.url"
           class="absolute inset-0 m-auto h-8 w-8 text-white/50"
           fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"
         >

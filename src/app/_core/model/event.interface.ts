@@ -1,4 +1,5 @@
 import { ICategory } from './category.interface';
+import { IEventImage } from './event-image.interface';
 import { ILocation } from './location.interface';
 import { IOrganizer } from './organizer.interface';
 import { ITicket } from './ticket.interface';
@@ -10,7 +11,11 @@ export interface IEvent {
   description?: string;
   startedAt: Date;
   endAt: Date;
-  imageUrl?: string[];
+  /**
+   * Images triées par position (0 = principale). Toutes dans le détail, au
+   * plus une dans les listes.
+   */
+  images?: IEventImage[];
   status?: string | boolean;
   createdAt?: Date;
   updatedAt?: Date;

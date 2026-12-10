@@ -320,16 +320,23 @@ export class EventDetailComponent implements OnInit, OnDestroy {
    * Gère la navigation entre les images
    */
   previousImage(): void {
-    if (this.event && this.event.imageUrl && this.event.imageUrl.length > 0) {
-      this.currentImageIndex = 
-        (this.currentImageIndex - 1 + this.event.imageUrl.length) % this.event.imageUrl.length;
+    const count = this.event?.images?.length ?? 0;
+    if (count > 0) {
+      this.currentImageIndex = (this.currentImageIndex - 1 + count) % count;
     }
   }
 
   nextImage(): void {
-    if (this.event && this.event.imageUrl && this.event.imageUrl.length > 0) {
-      this.currentImageIndex = 
-        (this.currentImageIndex + 1) % this.event.imageUrl.length;
+    const count = this.event?.images?.length ?? 0;
+    if (count > 0) {
+      this.currentImageIndex = (this.currentImageIndex + 1) % count;
+    }
+  }
+
+  selectImage(index: number): void {
+    const count = this.event?.images?.length ?? 0;
+    if (index >= 0 && index < count) {
+      this.currentImageIndex = index;
     }
   }
 
