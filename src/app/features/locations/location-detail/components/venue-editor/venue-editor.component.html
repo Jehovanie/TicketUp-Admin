@@ -1,0 +1,341 @@
+<section class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+  <div class="flex items-center gap-1 flex-wrap px-4 py-3 border-b border-gray-200">
+    <h2 class="mr-3 font-semibold text-gray-900">Éditeur visuel</h2>
+    <button type="button" (click)="undo()" [disabled]="!canUndo() || isBusy()" matTooltip="Annuler" aria-label="Annuler" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">undo</mat-icon></button>
+    <button type="button" (click)="redo()" [disabled]="!canRedo() || isBusy()" matTooltip="Rétablir" aria-label="Rétablir" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">redo</mat-icon></button>
+    <span class="mx-1 h-6 border-l border-gray-200"></span>
+    <button type="button" (click)="zoom(-1)"  matTooltip="Dézoomer" aria-label="Dézoomer" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">zoom_out</mat-icon></button>
+    <button type="button" (click)="zoom(1)"  matTooltip="Zoomer" aria-label="Zoomer" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">zoom_in</mat-icon></button>
+    <button type="button" (click)="fit()"  matTooltip="Voir tout le plan" aria-label="Voir tout le plan" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">fit_screen</mat-icon></button>
+    <label class="ml-2 flex items-center gap-2 text-sm text-gray-700">
+      <input type="checkbox" [checked]="snap()" (change)="snap.set(!snap())" class="h-4 w-4 accent-primary-700" />
+      Aligner sur la grille
+    </label>
+
+    <div class="ml-auto flex items-center gap-2">
+      <span *ngIf="isDirty()" class="text-xs text-gray-500">Modifications non enregistrées</span>
+      <button type="button" (click)="close()" [disabled]="isBusy()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Fermer</button>
+      <button type="button" (click)="save()" [disabled]="isBusy() || !isDirty() || polygonDraft() !== null" class="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus-visible:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+        {{ isBusy() ? 'Envoi…' : 'Enregistrer' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="saveError() as message" role="alert" class="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-danger-100 bg-danger-50 text-sm text-danger-700">
+    <p class="flex-1"><span class="font-medium">Rien n'a été enregistré.</span> {{ message }}</p>
+    <button *ngIf="hasConflict()" type="button" (click)="reload()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Recharger le plan</button>
+  </div>
+
+  <div class="flex flex-col lg:flex-row">
+    <!-- Zone de dessin -->
+    <div class="relative flex-1 min-w-0">
+      <svg
+        #canvas
+        role="group"
+        aria-label="Plan de la salle"
+        class="block w-full h-[36rem] lg:h-full lg:min-h-[44rem] bg-gray-50 touch-none select-none"
+        [ngClass]="polygonDraft() ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'"
+        style="background-image: linear-gradient(to right, #e5e7eb 1px, transparent 1px), linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)"
+        [style.background-size]="gridSize()"
+        [style.background-position]="gridOffset()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp()"
+        (pointercancel)="cancelGesture()"
+        (wheel)="onWheel($event)"
+        (dragover)="onDragOver($event)"
+        (drop)="onDrop($event)"
+      >
+        <g [attr.transform]="transform()">
+          <!-- L'image ne réagit qu'une fois choisie dans le panneau : on décalque sans l'accrocher. -->
+          <image
+            *ngIf="placement() as image"
+            [attr.href]="backgroundUrl()"
+            [attr.x]="image.x - image.width / 2"
+            [attr.y]="image.y - image.height / 2"
+            [attr.width]="image.width"
+            [attr.height]="image.height"
+            [attr.opacity]="image.opacity / 100"
+            preserveAspectRatio="none"
+            [ngClass]="isBackgroundSelected() ? 'cursor-move' : 'pointer-events-none'"
+            (pointerdown)="onPointerDown($event, backgroundKey)"
+          />
+
+          <g *ngIf="stage() as s" class="pointer-events-none">
+            <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.width" [attr.height]="s.height" rx="6" class="fill-primary" />
+            <text
+              [attr.transform]="'translate(' + (s.x + s.width / 2) + ' ' + (s.y + s.height / 2) + ')' + (s.height > s.width ? ' rotate(-90)' : '')"
+              text-anchor="middle"
+              dominant-baseline="central"
+              class="fill-white text-[14px] font-semibold"
+            >Scène</text>
+          </g>
+
+          <!-- Décor -->
+          <g
+            *ngFor="let shape of elementShapes(); trackBy: trackByKey"
+            [attr.transform]="'translate(' + shape.element.x + ' ' + shape.element.y + ') rotate(' + shape.element.rotation + ')'"
+            [attr.data-key]="shape.key"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="shape.title"
+            [attr.aria-pressed]="shape.key === selectedKey()"
+            class="group cursor-move focus:outline-none"
+            (pointerdown)="onPointerDown($event, shape.key)"
+          >
+            <rect
+              [attr.x]="-shape.element.width / 2"
+              [attr.y]="-shape.element.height / 2"
+              [attr.width]="shape.element.width"
+              [attr.height]="shape.element.height"
+              rx="3"
+              vector-effect="non-scaling-stroke"
+              class="stroke-1 group-focus-visible:stroke-[4px]"
+              [ngClass]="problems().has(shape.key) ? 'fill-danger-50 stroke-danger-500' : shape.kind.classes"
+            />
+            <text text-anchor="middle" dominant-baseline="central" class="pointer-events-none text-[13px] font-medium" [ngClass]="shape.kind.textClasses">{{ shape.label }}</text>
+          </g>
+
+          <!-- Blocs -->
+          <g
+            *ngFor="let shape of blockShapes(); trackBy: trackByKey"
+            [attr.transform]="'translate(' + shape.frame.x + ' ' + shape.frame.y + ')'"
+            [attr.data-key]="shape.key"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="shape.title"
+            [attr.aria-pressed]="shape.key === selectedKey()"
+            class="group cursor-move focus:outline-none"
+            (pointerdown)="onPointerDown($event, shape.key)"
+          >
+            <g [attr.transform]="'rotate(' + shape.frame.rotation + ')'">
+              <path
+                [attr.d]="shape.path"
+                stroke-linejoin="round"
+                vector-effect="non-scaling-stroke"
+                [attr.stroke-dasharray]="shape.block.type === 'standing' ? '6 4' : null"
+                class="stroke-2 group-focus-visible:stroke-[4px]"
+                [ngClass]="[
+                  shape.key === selectedKey() ? 'fill-primary-100/80' : 'fill-white/80',
+                  problems().has(shape.key) ? 'stroke-danger-500' : shape.key === selectedKey() ? 'stroke-primary-500' : 'stroke-gray-400'
+                ]"
+              />
+              <g *ngIf="showSeats(shape.seatSize)" fill="none" stroke-linecap="round" [attr.stroke-width]="shape.seatSize" class="pointer-events-none">
+                <path [attr.d]="shape.activeSeats" class="stroke-primary-300" />
+                <path [attr.d]="shape.inactiveSeats" class="stroke-gray-300" />
+              </g>
+            </g>
+            <!-- Le texte reste droit quelle que soit la rotation. -->
+            <g class="pointer-events-none" text-anchor="middle">
+              <text y="-3" class="fill-gray-900 stroke-white stroke-[3px] text-[13px] font-semibold [paint-order:stroke]">{{ shape.label }}</text>
+              <text y="13" class="fill-gray-700 stroke-white stroke-[3px] text-[11px] [paint-order:stroke]">{{ shape.detail }}</text>
+            </g>
+          </g>
+
+          <!-- Poignées de l'élément choisi, au-dessus de tout -->
+          <g
+            *ngIf="!isBusy() && !polygonDraft() && selectedFrame() as frame"
+            [attr.transform]="'translate(' + frame.x + ' ' + frame.y + ') rotate(' + frame.rotation + ')'"
+          >
+            <rect
+              [attr.x]="-frame.width / 2"
+              [attr.y]="-frame.height / 2"
+              [attr.width]="frame.width"
+              [attr.height]="frame.height"
+              fill="none"
+              stroke-dasharray="3 3"
+              vector-effect="non-scaling-stroke"
+              class="pointer-events-none stroke-primary-500 stroke-1"
+            />
+            <g *ngIf="!isBackgroundSelected()" data-handle="rotate" class="cursor-grab" [attr.transform]="'translate(0 ' + -frame.height / 2 + ') scale(' + handleScale() + ')'" (pointerdown)="onRotateStart($event)">
+              <line x1="0" x2="0" y1="0" y2="-20" class="stroke-primary-500 stroke-2" />
+              <circle cx="0" cy="-26" r="7" class="fill-white stroke-primary-500 stroke-2" />
+            </g>
+            <rect
+              *ngFor="let h of handles(); trackBy: trackByIndex"
+              data-handle="resize"
+              x="-5" y="-5" width="10" height="10" rx="2"
+              [attr.transform]="'translate(' + h.x + ' ' + h.y + ') scale(' + handleScale() + ')'"
+              class="cursor-pointer fill-white stroke-primary-500 stroke-2"
+              (pointerdown)="onResizeStart($event, h.handle)"
+            />
+            <circle
+              *ngFor="let point of midpoints(); let i = index; trackBy: trackByIndex"
+              data-handle="midpoint"
+              r="4"
+              [attr.transform]="'translate(' + point.x + ' ' + point.y + ') scale(' + handleScale() + ')'"
+              class="cursor-copy fill-primary-300"
+              (pointerdown)="onVertexStart($event, i, true)"
+            />
+            <circle
+              *ngFor="let point of vertices(); let i = index; trackBy: trackByIndex"
+              data-handle="vertex"
+              r="6"
+              [attr.transform]="'translate(' + point.x + ' ' + point.y + ') scale(' + handleScale() + ')'"
+              class="cursor-pointer fill-white stroke-primary-500 stroke-2"
+              (pointerdown)="onVertexStart($event, i)"
+              (dblclick)="removeVertex(i)"
+            />
+          </g>
+
+          <!-- Forme en cours de dessin -->
+          <g *ngIf="polygonDraft() as points" class="pointer-events-none">
+            <polyline [attr.points]="drawingLine()" vector-effect="non-scaling-stroke" class="fill-primary-100/50 stroke-primary-500 stroke-2" />
+            <circle
+              *ngFor="let point of points; let first = first; trackBy: trackByIndex"
+              [attr.r]="first ? 7 : 4"
+              [attr.transform]="'translate(' + point.x + ' ' + point.y + ') scale(' + handleScale() + ')'"
+              class="fill-white stroke-primary-500 stroke-2"
+            />
+          </g>
+        </g>
+      </svg>
+
+      <div *ngIf="polygonDraft() as points" class="absolute top-3 left-3 right-3 flex items-center gap-2 flex-wrap rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm">
+        <p class="flex-1 text-xs text-gray-600">Cliquez pour poser les coins, puis cliquez sur le premier pour fermer la forme.</p>
+        <button type="button" (click)="cancelDrawing()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Annuler</button>
+        <button type="button" (click)="finishDrawing()" [disabled]="points.length < 3" class="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus-visible:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Terminer</button>
+      </div>
+    </div>
+
+    <!-- Panneau -->
+    <fieldset [disabled]="isBusy() || polygonDraft() !== null" class="min-w-0 lg:w-80 flex-shrink-0 border-t lg:border-t-0 lg:border-l border-gray-200 p-4 space-y-5">
+      <!-- Élément choisi -->
+      <div *ngIf="selectedKey()" class="space-y-3 pb-5 border-b border-gray-200">
+        <div class="flex items-center">
+          <h3 class="flex-1 text-sm font-semibold text-gray-900">{{ selectedBlock() ? (selectedBlock()?.id === null ? 'Nouveau bloc' : 'Bloc choisi') : selectedElement() ? 'Décor choisi' : 'Image de fond' }}</h3>
+          <button type="button" (click)="focusSelected()"  matTooltip="Zoomer dessus" aria-label="Zoomer dessus" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">center_focus_strong</mat-icon></button>
+          <button type="button" (click)="removeSelected()" *ngIf="canRemoveSelected()" matTooltip="Retirer du plan" aria-label="Retirer du plan" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">delete_outline</mat-icon></button>
+        </div>
+        <p *ngIf="errors().get(selectedKey()!) ?? failures().get(selectedKey()!) as message" role="alert" class="text-xs text-danger-600">{{ message }}</p>
+
+        <ng-container *ngIf="selectedBlock() as block">
+          <div>
+            <label for="editorName" class="block text-xs font-medium text-gray-600 mb-1">Nom</label>
+            <input id="editorName" type="text" maxlength="100" [value]="block.name" (change)="change(block.key, { name: $any($event.target).value })" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="editorLevel" class="block text-xs font-medium text-gray-600 mb-1">Niveau</label>
+              <select id="editorLevel" (change)="change(block.key, { levelId: +$any($event.target).value })" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <option *ngFor="let level of layout().levels" [value]="level.id" [selected]="level.id === block.levelId">{{ level.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label for="editorType" class="block text-xs font-medium text-gray-600 mb-1">Type</label>
+              <select id="editorType" [disabled]="(block.source?.rowCount ?? 0) > 0" (change)="changeType(block, $any($event.target).value)" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <option value="seated" [selected]="block.type === 'seated'">Assis</option>
+                <option value="standing" [selected]="block.type === 'standing'">Debout</option>
+              </select>
+            </div>
+            <div>
+              <label for="editorShape" class="block text-xs font-medium text-gray-600 mb-1">Forme</label>
+              <select id="editorShape" (change)="changeShape(block, $any($event.target).value)" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <option value="rectangle" [selected]="block.shape === 'rectangle'">Rectangle</option>
+                <option value="arc" [selected]="block.shape === 'arc'">Arc</option>
+                <option value="polygon" [selected]="block.shape === 'polygon'">Forme libre</option>
+              </select>
+            </div>
+          <div *ngIf="block.shape === 'arc'">
+            <label for="editor-arcAngle" class="block text-xs font-medium text-gray-600 mb-1">Ouverture °</label>
+            <input id="editor-arcAngle" type="number" step="1" [value]="block.arcAngle ?? ''" (change)="changeNumber(block.key, 'arcAngle', block.arcAngle, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          </div>
+          <div *ngIf="block.type === 'standing'">
+            <label for="editorCapacity" class="block text-xs font-medium text-gray-600 mb-1">Capacité</label>
+            <input id="editorCapacity" type="number" min="1" step="1" [value]="block.capacity ?? ''" (change)="change(block.key, { capacity: $any($event.target).value === '' ? null : +$any($event.target).value })" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <p *ngIf="block.shape === 'polygon'" class="text-xs text-gray-500">Tirez un coin pour le déplacer, un petit point pour en ajouter un. Double-clic pour retirer un coin.</p>
+          <p *ngIf="block.type === 'seated' && !block.source?.rowCount" class="text-xs text-gray-500">Après l'enregistrement, ajoutez ses rangées depuis la fiche du lieu.</p>
+        </ng-container>
+
+        <ng-container *ngIf="selectedElement() as element">
+          <div>
+            <label for="editorLabel" class="block text-xs font-medium text-gray-600 mb-1">{{ element.kind === 'text' ? 'Texte' : 'Nom affiché (facultatif)' }}</label>
+            <input id="editorLabel" type="text" maxlength="100" [value]="element.label ?? ''" (change)="change(element.key, { label: $any($event.target).value })" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div>
+            <label for="editorElementLevel" class="block text-xs font-medium text-gray-600 mb-1">Niveau</label>
+            <select id="editorElementLevel" (change)="change(element.key, { levelId: +$any($event.target).value || null })" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500">
+              <option value="" [selected]="element.levelId === null">Tous les niveaux</option>
+              <option *ngFor="let level of layout().levels" [value]="level.id" [selected]="level.id === element.levelId">{{ level.name }}</option>
+            </select>
+          </div>
+        </ng-container>
+
+        <div *ngIf="selectedFrame() as frame" class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="editor-x" class="block text-xs font-medium text-gray-600 mb-1">Position X</label>
+            <input id="editor-x" type="number" step="1" [value]="frame.x ?? ''" (change)="changeNumber(selectedKey()!, 'x', frame.x, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div>
+            <label for="editor-y" class="block text-xs font-medium text-gray-600 mb-1">Position Y</label>
+            <input id="editor-y" type="number" step="1" [value]="frame.y ?? ''" (change)="changeNumber(selectedKey()!, 'y', frame.y, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div>
+            <label for="editor-width" class="block text-xs font-medium text-gray-600 mb-1">Largeur</label>
+            <input id="editor-width" type="number" step="1" [value]="frame.width ?? ''" (change)="changeNumber(selectedKey()!, 'width', frame.width, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div>
+            <label for="editor-height" class="block text-xs font-medium text-gray-600 mb-1">Hauteur</label>
+            <input id="editor-height" type="number" step="1" [value]="frame.height ?? ''" (change)="changeNumber(selectedKey()!, 'height', frame.height, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+          <div *ngIf="!isBackgroundSelected()">
+            <label for="editor-rotation" class="block text-xs font-medium text-gray-600 mb-1">Rotation °</label>
+            <input id="editor-rotation" type="number" step="1" [value]="frame.rotation ?? ''" (change)="changeNumber(selectedKey()!, 'rotation', frame.rotation, $any($event.target))" class="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+          </div>
+        </div>
+
+        <button *ngIf="selectedBlock() as block" type="button" [hidden]="block.shape !== 'rectangle' || (block.width === null && block.height === null)" (click)="change(block.key, { width: null, height: null })" class="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Taille automatique</button>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Ajouter</h3>
+        <p class="mb-2 text-xs text-gray-500">Glissez sur le plan, ou cliquez.</p>
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button" [draggable]="!isBusy()" (dragstart)="onPaletteDragStart($event, 'seated')" (dragend)="onPaletteDragEnd()" (click)="add('seated')" class="flex items-center gap-2 h-10 px-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 cursor-grab hover:border-primary-300 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-4 !h-4 !text-base">event_seat</mat-icon>Bloc assis</button>
+            <button type="button" [draggable]="!isBusy()" (dragstart)="onPaletteDragStart($event, 'standing')" (dragend)="onPaletteDragEnd()" (click)="add('standing')" class="flex items-center gap-2 h-10 px-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 cursor-grab hover:border-primary-300 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-4 !h-4 !text-base">groups</mat-icon>Debout</button>
+            <button type="button" (click)="startDrawing()" class="col-span-2 flex items-center gap-2 h-10 px-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 cursor-grab hover:border-primary-300 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-4 !h-4 !text-base">draw</mat-icon>Dessiner une forme libre</button>
+            <button
+              *ngFor="let kind of elementKinds"
+              type="button"
+              [draggable]="!isBusy()"
+              (dragstart)="onPaletteDragStart($event, kind.value)"
+              (dragend)="onPaletteDragEnd()"
+              (click)="add(kind.value)"
+              class="flex items-center gap-2 h-10 px-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 cursor-grab hover:border-primary-300 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            ><mat-icon class="!w-4 !h-4 !text-base">{{ kind.icon }}</mat-icon>{{ kind.label }}</button>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="mb-2 text-sm font-semibold text-gray-900">Niveaux affichés</h3>
+        <label *ngFor="let level of layout().levels" class="flex items-center gap-2 py-1 text-sm text-gray-700">
+          <input type="checkbox" [checked]="!hiddenLevels().has(level.id)" (change)="toggleLevel(level.id)" class="h-4 w-4 accent-primary-700" />
+          <span class="truncate">{{ level.name }}</span>
+        </label>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold text-gray-900">Image à décalquer</h3>
+        <p class="mb-2 text-xs text-gray-500">Photo ou plan de la salle, 5 Mo maximum. Son ajout est immédiat.</p>
+        <input #image type="file" [accept]="imageAccept" (change)="onImageSelected(image)" class="hidden" />
+        <div class="flex gap-2 flex-wrap">
+          <button type="button" (click)="image.click()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">{{ background() ? 'Remplacer' : 'Choisir une image' }}</button>
+          <ng-container *ngIf="placement()">
+            <button type="button" (click)="selectBackground()" [attr.aria-pressed]="isBackgroundSelected()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">{{ isBackgroundSelected() ? 'Verrouiller' : 'Ajuster' }}</button>
+            <button type="button" (click)="removeBackground()"  matTooltip="Supprimer l’image" aria-label="Supprimer l’image" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><mat-icon class="!w-5 !h-5 !text-xl">delete_outline</mat-icon></button>
+          </ng-container>
+        </div>
+        <div *ngIf="placement() as image" class="mt-3">
+          <label for="editorOpacity" class="block text-xs font-medium text-gray-600 mb-1">Opacité : {{ image.opacity }} %</label>
+          <input id="editorOpacity" type="range" min="0" max="100" step="5" [value]="image.opacity" (change)="changeNumber(backgroundKey, 'opacity', image.opacity, $any($event.target))" class="w-full accent-primary-700" />
+        </div>
+      </div>
+
+      <p class="text-xs text-gray-500">
+        Clavier : flèches pour déplacer, R pour tourner, Suppr pour retirer, Ctrl + Z pour annuler. Ctrl + molette pour zoomer.
+      </p>
+    </fieldset>
+  </div>
+</section>

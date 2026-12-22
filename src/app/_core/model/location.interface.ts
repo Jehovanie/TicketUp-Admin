@@ -2,6 +2,8 @@ export interface ILocation {
   id: string;
   name: string;
   size: number;
+  address?: string | null;
+  city?: string | null;
 }
 
 /** Corps de `POST /locations` : les deux champs sont obligatoires. */

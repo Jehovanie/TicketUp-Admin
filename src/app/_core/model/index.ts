@@ -75,3 +75,26 @@ export type {
 };
 
 export { EVENT_IMAGE_RULES } from "./event-image.interface";
+
+export type {
+  IGenerateRowsPayload,
+  ILocationDetail,
+  IUpdateLocationPayload,
+  ISaveBlockPayload,
+  ISaveElementPayload,
+  ISaveLayoutPayload,
+  IVenueBackground,
+  IVenueBlock,
+  IVenueElement,
+  IVenueBlockPayload,
+  IVenueLayout,
+  IVenueLevel,
+  IVenueLevelPayload,
+  IVenueRow,
+  IVenueSeat,
+  SeatKind,
+  StagePosition,
+  VenueBlockType,
+  VenueElementKind,
+  VenueShape,
+} from "./venue-layout.interface";

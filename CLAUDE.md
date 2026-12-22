@@ -97,6 +97,11 @@ fails, the session is cleared and the user lands back on `/auth/login`.
 
 `POST /locations` requires `ROLE_USER_ADMIN_LOCATION_PLATEFORME` (inherited by `ROLE_SUPER_ADMIN`): gate the UI with
 `AuthService.canManageLocations`. An event only links an existing location by `id`.
+The seating plan (`/locations/{id}/layout`, then `/levels`, `/blocks`, `/rows`, `/seats`) is edited on `/locations/:locationId`.
+The visual editor (`venue-editor`) saves everything through one atomic `PUT /locations/{id}/layout`: send the `version` last read (409 if stale),
+only the changed `blocks` (an absent block is never deleted), but the **full** `elements` list (an absent one is deleted). Any other write bumps `version`
+without returning it, so re-read the layout. Units: 160 per grid cell, `x`/`y` = centre; null `x`/`y` falls back to `gridX`/`gridY`, null size is derived from the rows.
+Once a location has a block, the API computes `size` and rejects it in `PATCH /locations/{id}` (409).
 
 Storage key prefix `ticketup.admin.*`; "stay signed in" picks `localStorage`, otherwise `sessionStorage` —
 `AuthService.storage()` resolves whichever holds the token.

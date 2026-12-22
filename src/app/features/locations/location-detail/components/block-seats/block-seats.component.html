@@ -1,0 +1,104 @@
+<div class="space-y-4">
+  <div class="flex items-center justify-between gap-3 flex-wrap">
+    <ul class="flex items-center gap-x-4 gap-y-2 flex-wrap text-xs text-gray-600">
+      <li *ngFor="let kind of seatKinds" class="flex items-center gap-1.5">
+        <span class="h-4 w-4 rounded" [ngClass]="kind.classes"></span>{{ kind.label }}
+      </li>
+      <li class="flex items-center gap-1.5">
+        <span class="h-4 w-4 rounded" [ngClass]="inactiveClasses"></span>Condamné
+      </li>
+    </ul>
+    <button *ngIf="canEdit() && !isGenerating()" type="button" (click)="isGenerating.set(true)" [disabled]="isBusy()" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      <mat-icon class="!w-4 !h-4 !text-base">add</mat-icon>
+      Ajouter des rangées
+    </button>
+  </div>
+
+  <form *ngIf="canEdit() && isGenerating()" (ngSubmit)="generate()" novalidate class="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label for="genRows" class="block text-sm font-medium text-gray-700 mb-1.5">Rangées <span class="text-danger-500">*</span></label>
+        <input id="genRows" type="text" placeholder="A-M, 1-20 ou A, B, BIS" [value]="rows()" (input)="rows.set($any($event.target).value)" class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors" />
+        <p *ngIf="submitted() && !rowLabels()" class="mt-1.5 text-xs text-danger-600">
+          Un intervalle (A-M, 1-20) ou des libellés différents séparés par des virgules, {{ limits.rows }} rangées maximum.
+        </p>
+      </div>
+      <div>
+        <label for="genSeats" class="block text-sm font-medium text-gray-700 mb-1.5">Sièges par rangée <span class="text-danger-500">*</span></label>
+        <input id="genSeats" type="number" min="1" [attr.max]="limits.seatsPerRow" step="1" [value]="seatsPerRow()" (input)="seatsPerRow.set($any($event.target).value)" class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors" />
+        <p *ngIf="submitted() && !isValidSeatsPerRow()" class="mt-1.5 text-xs text-danger-600">Un entier entre 1 et {{ limits.seatsPerRow }}.</p>
+      </div>
+      <div>
+        <label for="genStart" class="block text-sm font-medium text-gray-700 mb-1.5">Premier numéro</label>
+        <input id="genStart" type="number" min="1" [attr.max]="limits.startNumber" step="1" [value]="startNumber()" (input)="startNumber.set($any($event.target).value)" class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors" />
+        <p *ngIf="submitted() && !isValidStartNumber()" class="mt-1.5 text-xs text-danger-600">Un entier entre 1 et {{ limits.startNumber }}.</p>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <p class="text-sm" [ngClass]="(seatTotal() ?? 0) > limits.seats ? 'text-danger-600' : 'text-gray-600'">
+        <ng-container *ngIf="seatTotal() as total">
+          {{ total | number:'1.0-0' }} sièges à créer<ng-container *ngIf="total > limits.seats"> : {{ limits.seats | number:'1.0-0' }} maximum à la fois, procédez en plusieurs fois</ng-container>.
+        </ng-container>
+      </p>
+      <div class="flex items-center gap-2">
+        <button type="button" (click)="closeGenerator()" [disabled]="isBusy()" class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Annuler</button>
+        <button type="submit" [disabled]="isBusy()" class="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm focus-visible:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+          <app-btn-loading *ngIf="isBusy()"></app-btn-loading>
+          <ng-container *ngIf="!isBusy()">Créer les sièges</ng-container>
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <p *ngIf="error()" role="alert" class="rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-sm text-danger-700">{{ error() }}</p>
+
+  <div *ngIf="canEdit() && selectedSeat() as seat" class="flex items-center gap-3 flex-wrap rounded-lg border border-primary-100 bg-primary-50 px-4 py-3">
+    <span class="text-sm font-semibold text-gray-900">Siège {{ seat.label }}</span>
+    <select
+      aria-label="Caractéristique du siège"
+      [disabled]="isBusy()"
+      (change)="updateSeat(seat, { kind: $any($event.target).value })"
+      class="h-9 px-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+    >
+      <option *ngFor="let kind of seatKinds" [value]="kind.value" [selected]="kind.value === seat.kind">{{ kind.label }}</option>
+    </select>
+    <button type="button" (click)="updateSeat(seat, { active: !seat.active })" [disabled]="isBusy()" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      {{ seat.active ? 'Condamner ce siège' : 'Remettre en service' }}
+    </button>
+    <button type="button" (click)="selectedSeatId.set(null)" aria-label="Fermer" class="ml-auto inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      <mat-icon class="!w-5 !h-5 !text-xl">close</mat-icon>
+    </button>
+  </div>
+
+  <p *ngIf="block().rows.length === 0" class="py-6 text-center text-sm text-gray-500">Ce bloc n'a pas encore de sièges.</p>
+
+  <div *ngIf="block().rows.length > 0" class="overflow-x-auto">
+    <div class="w-max space-y-1">
+      <div *ngFor="let row of block().rows; trackBy: trackById" class="flex items-center gap-1">
+        <span class="w-12 pr-2 text-right text-xs font-semibold text-gray-500 truncate" [title]="row.label">{{ row.label }}</span>
+        <button
+          *ngFor="let seat of row.seats; trackBy: trackById"
+          type="button"
+          [disabled]="!canEdit()"
+          (click)="selectedSeatId.set(seat.id)"
+          [title]="seatTitle(seat)"
+          [attr.aria-label]="seatTitle(seat)"
+          class="h-6 min-w-6 px-0.5 rounded text-[10px] leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          [ngClass]="seatClasses(seat)"
+          [class.outline-2]="seat.id === selectedSeatId()"
+          [class.outline-primary-700]="seat.id === selectedSeatId()"
+        >{{ seat.number }}</button>
+        <button
+          *ngIf="canEdit()"
+          type="button"
+          (click)="deleteRow(row)"
+          [disabled]="isBusy()"
+          [attr.aria-label]="'Supprimer la rangée ' + row.label"
+          class="ml-1 inline-flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:bg-danger-50 hover:text-danger-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        >
+          <mat-icon class="!w-4 !h-4 !text-base">delete_outline</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

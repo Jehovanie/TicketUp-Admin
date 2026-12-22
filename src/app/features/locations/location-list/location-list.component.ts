@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 
 import { ILocation } from '@/app/_core/model';
@@ -12,7 +13,7 @@ import { LocationFormComponent } from '@/app/_shared/components/location-form/lo
 
 @Component({
   selector: 'app-location-list',
-  imports: [CommonModule, MatIconModule, MatTooltipModule, LoadingComponent, LocationFormComponent],
+  imports: [CommonModule, RouterLink, MatIconModule, MatTooltipModule, LoadingComponent, LocationFormComponent],
   templateUrl: './location-list.component.html',
   host: { class: 'block h-full' },
   styles: ``,
@@ -31,7 +32,7 @@ export class LocationListComponent implements OnInit, OnDestroy {
   readonly filteredLocations = computed(() => {
     const query = this.normalize(this.query().trim());
     return this.locations()
-      .filter((location) => this.normalize(location.name).includes(query))
+      .filter((location) => this.normalize(`${location.name} ${location.city ?? ''}`).includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   });
 

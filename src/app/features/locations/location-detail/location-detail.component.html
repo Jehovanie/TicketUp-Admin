@@ -1,0 +1,171 @@
+<div class="w-full h-full flex flex-col bg-gray-50">
+  <header class="bg-white border-b border-gray-200 px-6 py-4">
+    <a routerLink="/locations" class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-primary-700 rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      <mat-icon class="!w-4 !h-4 !text-base">arrow_back</mat-icon>
+      Lieux
+    </a>
+    <div *ngIf="layout() as location" class="mt-3">
+      <h1 class="text-2xl font-bold text-gray-900 tracking-tight">{{ location.name }}</h1>
+      <p class="text-sm text-gray-500 mt-1">
+        {{ location.size | number:'1.0-0' }} places<ng-container *ngIf="location.city"> · {{ location.city }}</ng-container>
+      </p>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-6 space-y-4">
+    <div *ngIf="isLoading()" class="py-16 flex items-center justify-center">
+      <app-loading></app-loading>
+    </div>
+
+    <div *ngIf="error()" class="max-w-sm mx-auto text-center bg-white border border-gray-200 rounded-xl p-8 shadow-sm">
+      <p class="text-sm text-gray-700">{{ error() }}</p>
+      <button type="button" (click)="loadLayout()" class="mt-5 inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm focus-visible:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Réessayer</button>
+    </div>
+
+    <app-venue-editor
+      *ngIf="isEditingPlan() && layout() as location"
+      [layout]="location"
+      (saved)="layout.set($event)"
+      (closed)="isEditingPlan.set(false)"
+    ></app-venue-editor>
+
+    <ng-container *ngIf="!isEditingPlan() && layout() as location">
+      <!-- Informations -->
+      <section class="bg-white rounded-xl border border-gray-200 p-6">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <h2 class="font-semibold text-gray-900">Informations</h2>
+          <button *ngIf="canEdit && !isEditingInfo()" type="button" (click)="isEditingInfo.set(true)" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+            <mat-icon class="!w-4 !h-4 !text-base">edit</mat-icon>
+            Modifier
+          </button>
+        </div>
+
+        <app-location-info-form
+          *ngIf="isEditingInfo(); else infos"
+          [location]="location"
+          [hasPlan]="hasPlan()"
+          (saved)="onSaved()"
+          (cancelled)="isEditingInfo.set(false)"
+        ></app-location-info-form>
+
+        <ng-template #infos>
+          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+            <div>
+              <dt class="text-gray-500">Adresse</dt>
+              <dd class="text-gray-900">{{ location.address || 'Non renseignée' }}</dd>
+            </div>
+            <div>
+              <dt class="text-gray-500">Ville</dt>
+              <dd class="text-gray-900">{{ location.city || 'Non renseignée' }}</dd>
+            </div>
+            <div>
+              <dt class="text-gray-500">Coordonnées GPS</dt>
+              <dd class="text-gray-900">
+                {{ location.latitude !== null && location.longitude !== null ? location.latitude + ' ; ' + location.longitude : 'Non renseignées' }}
+              </dd>
+            </div>
+            <div *ngIf="location.description" class="sm:col-span-3">
+              <dt class="text-gray-500">Description</dt>
+              <dd class="text-gray-900 whitespace-pre-line">{{ location.description }}</dd>
+            </div>
+          </dl>
+        </ng-template>
+      </section>
+
+      <!-- Plan -->
+      <section class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="font-semibold text-gray-900">Plan de la salle</h2>
+            <p class="text-xs text-gray-500">{{ hasPlan() ? 'Choisissez un bloc pour voir son détail' : "Ce lieu n'a pas encore de plan" }}</p>
+          </div>
+          <div *ngIf="canEdit" class="flex items-center gap-2 flex-wrap">
+          <button type="button" (click)="levelForm.set({ level: null })" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+            <mat-icon class="!w-4 !h-4 !text-base">add</mat-icon>
+            Ajouter un niveau
+          </button>
+            <button *ngIf="location.levels.length > 0" type="button" (click)="openEditor()" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-4 !h-4 !text-base">design_services</mat-icon>
+              Éditeur visuel
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="levelForm() as form" class="rounded-lg border border-gray-200 p-4">
+          <h3 class="mb-4 text-sm font-semibold text-gray-900">{{ form.level ? 'Modifier le niveau' : 'Nouveau niveau' }}</h3>
+          <app-level-form [locationId]="locationId" [level]="form.level" (saved)="onSaved()" (cancelled)="levelForm.set(null)"></app-level-form>
+        </div>
+
+        <app-venue-plan
+          *ngIf="hasPlan()"
+          [layout]="location"
+          [selectedBlockId]="selectedBlockId()"
+          (blockSelected)="selectedBlockId.set($event)"
+        ></app-venue-plan>
+
+        <ul *ngIf="canEdit && location.levels.length > 0" class="divide-y divide-gray-100 border-t border-gray-100">
+          <li *ngFor="let level of location.levels" class="flex items-center gap-2 py-2 flex-wrap">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium text-gray-900 truncate">{{ level.name }}</p>
+              <p class="text-xs text-gray-500">
+                {{ level.blocks.length }} {{ level.blocks.length > 1 ? 'blocs' : 'bloc' }} · {{ level.capacity | number:'1.0-0' }} places
+              </p>
+            </div>
+            <button type="button" (click)="blockForm.set({ levelId: level.id, block: null })" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-4 !h-4 !text-base">add</mat-icon>
+              Ajouter un bloc
+            </button>
+            <button type="button" (click)="levelForm.set({ level: level })" [attr.aria-label]="'Modifier le niveau ' + level.name" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-5 !h-5 !text-xl">edit</mat-icon>
+            </button>
+            <button type="button" (click)="deleteLevel(level)" [disabled]="isDeleting()" [attr.aria-label]="'Supprimer le niveau ' + level.name" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-500 hover:bg-danger-50 hover:text-danger-600 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-5 !h-5 !text-xl">delete_outline</mat-icon>
+            </button>
+          </li>
+        </ul>
+
+        <div *ngIf="blockForm() as form" class="rounded-lg border border-gray-200 p-4">
+          <h3 class="mb-4 text-sm font-semibold text-gray-900">{{ form.block ? 'Modifier le bloc' : 'Nouveau bloc' }}</h3>
+          <app-block-form
+            [levelId]="form.levelId"
+            [block]="form.block"
+            [defaultGridY]="nextGridY()"
+            (saved)="onSaved()"
+            (cancelled)="blockForm.set(null)"
+          ></app-block-form>
+        </div>
+      </section>
+
+      <!-- Bloc choisi -->
+      <section *ngIf="selectedBlock() as block" class="bg-white rounded-xl border border-gray-200 p-6">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="min-w-0 flex-1">
+            <h2 class="font-semibold text-gray-900 truncate">{{ block.name }}</h2>
+            <p class="text-xs text-gray-500">
+              <ng-container *ngIf="block.type === 'standing'">Espace libre · {{ block.capacity | number:'1.0-0' }} places debout</ng-container>
+              <ng-container *ngIf="block.type === 'seated'">
+                {{ block.rowCount }} rangées · {{ block.capacity | number:'1.0-0' }} sièges en service sur {{ block.seatCount | number:'1.0-0' }}
+              </ng-container>
+            </p>
+          </div>
+          <ng-container *ngIf="canEdit">
+            <button type="button" (click)="blockForm.set({ levelId: block.levelId, block: block })" aria-label="Modifier le bloc" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-primary-700 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-5 !h-5 !text-xl">edit</mat-icon>
+            </button>
+            <button type="button" (click)="deleteBlock(block)" [disabled]="isDeleting()" aria-label="Supprimer le bloc" class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-gray-500 hover:bg-danger-50 hover:text-danger-600 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <mat-icon class="!w-5 !h-5 !text-xl">delete_outline</mat-icon>
+            </button>
+          </ng-container>
+        </div>
+
+        <app-block-seats
+          *ngIf="block.type === 'seated'"
+          [block]="block"
+          [canEdit]="canEdit"
+          (rowsChanged)="loadLayout()"
+          (seatChanged)="onSeatChanged(block.id, $event)"
+        ></app-block-seats>
+      </section>
+    </ng-container>
+  </div>
+</div>

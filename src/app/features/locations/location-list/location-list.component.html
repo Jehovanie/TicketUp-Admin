@@ -72,7 +72,7 @@
         *ngIf="locations().length > 0"
         type="search"
         aria-label="Rechercher un lieu"
-        placeholder="Rechercher par nom…"
+        placeholder="Rechercher par nom ou ville…"
         [value]="query()"
         (input)="query.set($any($event.target).value)"
         class="w-full max-w-md h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
@@ -83,17 +83,19 @@
       </p>
 
       <ul *ngIf="filteredLocations().length > 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        <li
-          *ngFor="let location of filteredLocations()"
-          class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex items-center gap-3"
-        >
+        <li *ngFor="let location of filteredLocations()">
+          <a
+            [routerLink]="['/locations', location.id]"
+            class="h-full bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex items-center gap-3 transition-all hover:shadow-lg hover:border-primary-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
           <span class="flex h-11 w-11 rounded-xl bg-primary-50 text-primary-700 items-center justify-center flex-shrink-0">
             <mat-icon>place</mat-icon>
           </span>
           <div class="min-w-0">
             <h2 class="font-semibold text-gray-900 truncate" [title]="location.name">{{ location.name }}</h2>
-            <p class="text-sm text-gray-500">{{ location.size | number:'1.0-0' }} places</p>
+            <p class="text-sm text-gray-500">{{ location.size | number:'1.0-0' }} places<ng-container *ngIf="location.city"> · {{ location.city }}</ng-container></p>
           </div>
+          </a>
         </li>
       </ul>
     </ng-container>

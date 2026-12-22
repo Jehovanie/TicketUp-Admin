@@ -1,0 +1,43 @@
+<div class="overflow-x-auto rounded-xl bg-gray-50 border border-gray-200 p-4">
+  <div class="flex gap-4" [ngClass]="directionClass()">
+    <div
+      *ngIf="layout().stagePosition as stage"
+      class="flex items-center justify-center rounded-lg bg-primary text-white text-xs font-semibold uppercase tracking-wider flex-shrink-0"
+      [ngClass]="isStageOnSide() ? 'w-10 [writing-mode:vertical-rl]' : 'h-10'"
+    >
+      {{ stage === 'center' ? 'Scène au centre' : 'Scène' }}
+    </div>
+
+    <div
+      class="grid gap-3 flex-1"
+      [style.grid-template-columns]="'repeat(' + plan().columns + ', minmax(9rem, 1fr))'"
+    >
+      <div
+        *ngFor="let cell of plan().cells"
+        [style.grid-column]="cell.column"
+        [style.grid-row]="cell.row"
+        class="flex flex-col gap-2"
+      >
+        <button
+          *ngFor="let block of cell.blocks"
+          type="button"
+          (click)="blockSelected.emit(block.id)"
+          [attr.aria-pressed]="block.id === selectedBlockId()"
+          class="flex-1 min-h-20 rounded-lg border-2 p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          [ngClass]="[
+            block.type === 'standing' ? 'border-dashed' : '',
+            block.id === selectedBlockId()
+              ? 'border-primary-500 bg-primary-50'
+              : 'border-gray-300 bg-white hover:border-primary-300'
+          ]"
+        >
+          <span class="block text-[11px] text-gray-500 truncate">{{ levelNames().get(block.levelId) }}</span>
+          <span class="block text-sm font-semibold text-gray-900 truncate">{{ block.name }}</span>
+          <span class="block mt-1 text-xs text-gray-600">
+            {{ block.capacity | number:'1.0-0' }} {{ block.type === 'standing' ? 'debout' : 'assises' }}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

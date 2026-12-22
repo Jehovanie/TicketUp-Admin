@@ -1,0 +1,111 @@
+<form (ngSubmit)="submit()" novalidate class="space-y-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label for="infoName" class="block text-sm font-medium text-gray-700 mb-1.5">Nom <span class="text-danger-500">*</span></label>
+      <input
+        id="infoName"
+        type="text"
+        maxlength="100"
+        [value]="name()"
+        (input)="name.set($any($event.target).value)"
+        [class.border-danger-500]="submitted() && !isValidName()"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+      <p *ngIf="submitted() && !isValidName()" class="mt-1.5 text-xs text-danger-600">Le nom est obligatoire.</p>
+    </div>
+    <div>
+      <label for="infoSize" class="block text-sm font-medium text-gray-700 mb-1.5">Capacité <span class="text-danger-500">*</span></label>
+      <input
+        id="infoSize"
+        type="number"
+        min="1" step="1" [disabled]="hasPlan()"
+        [value]="size()"
+        (input)="size.set($any($event.target).value)"
+        [class.border-danger-500]="submitted() && !isValidSize()"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+      <p *ngIf="hasPlan()" class="mt-1.5 text-xs text-gray-500">Calculée à partir du plan de la salle.</p>
+      <p *ngIf="submitted() && !isValidSize()" class="mt-1.5 text-xs text-danger-600">Indiquez un nombre entier de places valide.</p>
+    </div>
+    <div>
+      <label for="infoAddress" class="block text-sm font-medium text-gray-700 mb-1.5">Adresse</label>
+      <input
+        id="infoAddress"
+        type="text"
+        maxlength="255"
+        [value]="address()"
+        (input)="address.set($any($event.target).value)"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+    </div>
+    <div>
+      <label for="infoCity" class="block text-sm font-medium text-gray-700 mb-1.5">Ville</label>
+      <input
+        id="infoCity"
+        type="text"
+        maxlength="100"
+        [value]="city()"
+        (input)="city.set($any($event.target).value)"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+    </div>
+    <div>
+      <label for="infoLatitude" class="block text-sm font-medium text-gray-700 mb-1.5">Latitude</label>
+      <input
+        id="infoLatitude"
+        type="number"
+        step="any" placeholder="-18.919800"
+        [value]="latitude()"
+        (input)="latitude.set($any($event.target).value)"
+        [class.border-danger-500]="submitted() && !isValidLatitude()"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+      <p *ngIf="submitted() && !isValidLatitude()" class="mt-1.5 text-xs text-danger-600">Entre -90 et 90.</p>
+    </div>
+    <div>
+      <label for="infoLongitude" class="block text-sm font-medium text-gray-700 mb-1.5">Longitude</label>
+      <input
+        id="infoLongitude"
+        type="number"
+        step="any" placeholder="47.526100"
+        [value]="longitude()"
+        (input)="longitude.set($any($event.target).value)"
+        [class.border-danger-500]="submitted() && !isValidLongitude()"
+        class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+      <p *ngIf="submitted() && !isValidLongitude()" class="mt-1.5 text-xs text-danger-600">Entre -180 et 180.</p>
+    </div>
+    <div>
+      <label for="infoStage" class="block text-sm font-medium text-gray-700 mb-1.5">Position de la scène</label>
+      <select id="infoStage" (change)="stagePosition.set($any($event.target).value)" class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors">
+        <option value="" [selected]="stagePosition() === ''">Non précisée</option>
+        <option *ngFor="let stage of stagePositions" [value]="stage.value" [selected]="stagePosition() === stage.value">
+          {{ stage.label }}
+        </option>
+      </select>
+    </div>
+    <div class="sm:col-span-2">
+      <label for="infoDescription" class="block text-sm font-medium text-gray-700 mb-1.5">Description</label>
+      <textarea
+        id="infoDescription"
+        rows="3"
+        maxlength="5000"
+        [value]="description()"
+        (input)="description.set($any($event.target).value)"
+        class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      ></textarea>
+    </div>
+  </div>
+
+  <p *ngIf="submitError()" role="alert" class="rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+    {{ submitError() }}
+  </p>
+
+  <div class="flex items-center justify-end gap-2">
+    <button type="button" (click)="cancelled.emit()" [disabled]="isSubmitting()" class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">Annuler</button>
+    <button type="submit" [disabled]="isSubmitting()" class="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm focus-visible:ring-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+      <app-btn-loading *ngIf="isSubmitting()"></app-btn-loading>
+      <ng-container *ngIf="!isSubmitting()">Enregistrer</ng-container>
+    </button>
+  </div>
+</form>
