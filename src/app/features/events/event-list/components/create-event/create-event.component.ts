@@ -290,7 +290,7 @@ export class CreateEventComponent implements OnInit {
       description: event.description(),
       startedAt: event.startedAt(),
       endAt: event.endAt(),
-      imageUrl: event.imageUrl(),
+      // Images : envoyées en fichiers par EventNewComponent, pas dans ce JSON.
       status: 'pending',
       location: location,
       category: category,

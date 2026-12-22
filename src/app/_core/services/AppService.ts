@@ -34,6 +34,17 @@ export class AppService {
     });
   }
 
+  /**
+   * Envoi `multipart/form-data` (fichiers). Surtout **pas** de `Content-Type`
+   * fixé ici : le navigateur doit l'écrire lui-même pour y ajouter le
+   * `boundary`, sans quoi le serveur ne sait pas découper le corps.
+   */
+  protected postForm<R>(url: string, body: FormData): Observable<R> {
+    return this.httpClient.post<R>(`${this.baseUrl}${url}`, body, {
+      headers: new HttpHeaders({ Accept: 'application/json' }),
+    });
+  }
+
   protected put<R>(url: string, body: unknown): Observable<R> {
     return this.httpClient.put<R>(`${this.baseUrl}${url}`, body, {
       headers: this.headers,

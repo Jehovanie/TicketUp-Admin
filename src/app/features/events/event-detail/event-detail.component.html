@@ -64,7 +64,8 @@
           [event]="event"
           [currentImageIndex]="currentImageIndex"
           (previousImage)="previousImage()"
-          (nextImage)="nextImage()">
+          (nextImage)="nextImage()"
+          (selectImage)="selectImage($event)">
         </app-event-detail-info>
 
         <app-event-detail-metadata

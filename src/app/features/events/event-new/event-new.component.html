@@ -116,32 +116,88 @@
             </div>
 
             <div>
-              <label for="imageUrl" class="block text-sm font-medium text-gray-700 mb-1.5">
-                Visuel de l'événement
-              </label>
-              <div class="flex flex-col sm:flex-row gap-3">
-                <input
-                  id="imageUrl"
-                  type="url"
-                  placeholder="https://…/affiche.jpg"
-                  [value]="event.imageUrl()[0] || ''"
-                  (input)="setImageUrl($any($event.target).value)"
-                  class="flex-1 h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-                />
-                <div class="h-20 w-32 rounded-lg border border-dashed border-gray-300 bg-gray-50 overflow-hidden flex items-center justify-center flex-shrink-0">
-                  <img
-                    *ngIf="event.imageUrl().length > 0"
-                    [src]="event.imageUrl()[0]"
-                    alt="Aperçu du visuel"
-                    class="w-full h-full object-cover"
-                  />
-                  <mat-icon *ngIf="event.imageUrl().length === 0" class="text-gray-300">image</mat-icon>
-                </div>
+              <div class="flex items-baseline justify-between gap-3 mb-1.5">
+                <label for="images" class="block text-sm font-medium text-gray-700">
+                  Visuels de l'événement
+                </label>
+                <span class="text-xs text-gray-400">
+                  {{ event.images().length }} / {{ imageRules.maxCount }} · facultatif
+                </span>
               </div>
-              <p class="mt-1.5 flex items-start gap-1 text-xs text-warning-700">
-                <mat-icon class="!w-3.5 !h-3.5 !text-sm flex-shrink-0 mt-0.5">info</mat-icon>
-                L'API n'enregistre pas encore ce champ à la création : le visuel devra être ajouté plus tard.
+
+              <!-- Champ natif masqué : le bouton ci-dessous le déclenche -->
+              <input
+                #imagesInput
+                id="images"
+                type="file"
+                multiple
+                [accept]="imageRules.accept"
+                (change)="onImagesSelected(imagesInput)"
+                class="sr-only"
+              />
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div
+                  *ngFor="let image of event.images(); let first = first"
+                  class="group relative aspect-[4/3] rounded-lg overflow-hidden border bg-gray-50"
+                  [ngClass]="first ? 'border-primary-300 ring-2 ring-primary-100' : 'border-gray-200'"
+                >
+                  <img [src]="image.previewUrl" [alt]="image.file.name" class="w-full h-full object-cover" />
+
+                  <span
+                    *ngIf="first"
+                    class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-white shadow-sm"
+                  >Principale</span>
+
+                  <div class="absolute top-2 right-2 flex gap-1">
+                    <button
+                      *ngIf="!first"
+                      type="button"
+                      (click)="makeMainImage(image.id)"
+                      title="Définir comme image principale"
+                      aria-label="Définir comme image principale"
+                      class="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-gray-600 shadow-sm hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    >
+                      <mat-icon class="!w-4 !h-4 !text-base">star_outline</mat-icon>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeImage(image.id)"
+                      title="Retirer"
+                      [attr.aria-label]="'Retirer ' + image.file.name"
+                      class="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-gray-600 shadow-sm hover:text-danger-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
+                    >
+                      <mat-icon class="!w-4 !h-4 !text-base">close</mat-icon>
+                    </button>
+                  </div>
+
+                  <p class="absolute bottom-0 inset-x-0 px-2 py-1 bg-black/55 text-[11px] text-white truncate">
+                    {{ image.file.name }} · {{ (image.file.size / 1024 / 1024) | number:'1.1-1' }} Mo
+                  </p>
+                </div>
+
+                <button
+                  *ngIf="event.images().length < imageRules.maxCount"
+                  type="button"
+                  (click)="imagesInput.click()"
+                  class="aspect-[4/3] rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex flex-col items-center justify-center gap-1 text-gray-500 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <mat-icon>add_photo_alternate</mat-icon>
+                  <span class="text-xs font-medium">Ajouter</span>
+                </button>
+              </div>
+
+              <p class="mt-1.5 text-xs text-gray-500">
+                JPEG, PNG ou WebP, {{ maxImageSizeMb }} Mo maximum chacune. La première est l'image
+                principale, affichée dans la liste des événements.
               </p>
+
+              <ul *ngIf="imageErrors().length > 0" class="mt-1.5 space-y-1">
+                <li *ngFor="let error of imageErrors()" class="flex items-start gap-1 text-xs text-danger-600">
+                  <mat-icon class="!w-3.5 !h-3.5 !text-sm flex-shrink-0 mt-0.5">error_outline</mat-icon>
+                  {{ error }}
+                </li>
+              </ul>
             </div>
           </div>
         </section>
@@ -490,8 +546,8 @@
         <section class="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div class="relative h-28 bg-gradient-to-br from-primary-700 to-primary-400">
             <img
-              *ngIf="event.imageUrl().length > 0"
-              [src]="event.imageUrl()[0]"
+              *ngIf="mainImagePreview() as preview"
+              [src]="preview"
               alt=""
               class="w-full h-full object-cover"
             />

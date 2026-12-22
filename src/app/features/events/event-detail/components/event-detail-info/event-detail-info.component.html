@@ -1,23 +1,27 @@
-<!-- Galerie -->
-<!--
-  TODO (temporaire) : l'API ne renvoie pas encore `imageUrl`. En attendant, on
-  retombe sur une image factice (`public/myTicket.png`) afin de pouvoir valider
-  la mise en page de la galerie. À supprimer dès que le back-end fournit les
-  visuels : il suffira de remettre `*ngIf="event.imageUrl?.length"` sur le bloc.
--->
-<div
-  class="bg-white rounded-xl border border-gray-200 overflow-hidden"
-  *ngIf="(event.imageUrl && event.imageUrl.length > 0 ? event.imageUrl : ['/myTicket.png']) as images"
->
-  <div class="relative w-full h-80">
-    <img [src]="images[currentImageIndex] || images[0]" [alt]="event.title" class="w-full h-full object-cover">
+<!-- Galerie : toutes les images de l'événement, la principale en premier -->
+<div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+  <div *ngIf="current as image; else noImage" class="relative w-full h-80 bg-gray-100">
+    <img
+      *ngIf="image.url && !failedImages.has(image.id); else brokenImage"
+      [src]="image.url"
+      [alt]="event.title + ' — ' + image.originalName"
+      (error)="onImageError(image)"
+      class="w-full h-full object-cover"
+    />
 
-    <!-- Repère visuel : sans lui, l'image factice passerait pour une vraie donnée -->
+    <!-- Stockage injoignable, ou imageBaseUrl mal configurée -->
+    <ng-template #brokenImage>
+      <div class="w-full h-full flex flex-col items-center justify-center gap-2 text-gray-400">
+        <mat-icon>broken_image</mat-icon>
+        <p class="text-sm">Image indisponible pour le moment.</p>
+      </div>
+    </ng-template>
+
     <span
-      *ngIf="!event.imageUrl || event.imageUrl.length === 0"
+      *ngIf="image.position === 0"
       class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium bg-black/60 text-white backdrop-blur-sm"
     >
-      Image de démonstration
+      Image principale
     </span>
 
     <div
@@ -43,6 +47,34 @@
       </button>
     </div>
   </div>
+
+  <!-- Miniatures -->
+  <div *ngIf="images.length > 1" class="flex gap-2 p-3 border-t border-gray-100">
+    <button
+      *ngFor="let thumb of images; let i = index"
+      type="button"
+      (click)="selectImage.emit(i)"
+      [attr.aria-label]="'Afficher l\'image ' + (i + 1)"
+      [attr.aria-current]="i === currentImageIndex"
+      class="h-16 w-24 rounded-lg overflow-hidden border-2 bg-gray-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      [ngClass]="i === currentImageIndex ? 'border-primary-500' : 'border-transparent opacity-70 hover:opacity-100'"
+    >
+      <img
+        *ngIf="thumb.url && !failedImages.has(thumb.id)"
+        [src]="thumb.url"
+        alt=""
+        (error)="onImageError(thumb)"
+        class="w-full h-full object-cover"
+      />
+    </button>
+  </div>
+
+  <ng-template #noImage>
+    <div class="h-40 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-primary-50 to-white text-gray-400">
+      <mat-icon>image_not_supported</mat-icon>
+      <p class="text-sm">Aucun visuel pour cet événement.</p>
+    </div>
+  </ng-template>
 </div>
 
 <!-- Description -->
