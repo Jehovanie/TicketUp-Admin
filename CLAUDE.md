@@ -54,7 +54,7 @@ Events routes: `''` (list) · `new` · `:eventID` (detail) · `:eventID/ticket-s
 | Endpoint | Shape |
 | --- | --- |
 | `/events`, `/events/{id}`, `/categories` | `{ message, status, data }` — collections add `data: { itemsTotal, currentPage, nombreParPage, items }` |
-| `/organizers`, `/locations` | Content-negotiated: plain array with `Accept: application/json` (what `AppService` sends), Hydra `{ totalItems, member }` without it. Capped at 30 items/page — use `getAllPages()` to get the full list |
+| `/organizers`, `/locations` | Content-negotiated: plain array with `Accept: application/json` (what `AppService` sends), Hydra `{ totalItems, member }` without it. Capped at 30 items/page — use `getAllPages()` to get the full list. `POST` on either returns the `{ message, status, data }` envelope |
 | `/admin/events/{id}` | `{ events: { event, statusTicket } }` — no `data` |
 
 `_core/services/AppService.ts` is the base class: it holds `HttpClient` + `environment.apiUrl` and exposes
@@ -94,6 +94,9 @@ with `currentUser` as a signal read from storage at startup. API contract:
 The access token lives **15 minutes**. `authInterceptor` (`_core/interceptors/`) attaches the Bearer, and on a
 401 tries a single refresh before replaying the request; concurrent 401s share one refresh call. If the refresh
 fails, the session is cleared and the user lands back on `/auth/login`.
+
+`POST /locations` requires `ROLE_USER_ADMIN_LOCATION_PLATEFORME` (inherited by `ROLE_SUPER_ADMIN`): gate the UI with
+`AuthService.canManageLocations`. An event only links an existing location by `id`.
 
 Storage key prefix `ticketup.admin.*`; "stay signed in" picks `localStorage`, otherwise `sessionStorage` —
 `AuthService.storage()` resolves whichever holds the token.

@@ -26,7 +26,7 @@ import {
   IUpdateOrganizerPayload,
   OrganizerRole,
 } from "./organizer.interface";
-import {ILocation } from "./location.interface";
+import { ICreateLocationPayload, ILocation } from "./location.interface";
 import { IPaymentTicket } from "./payment_ticket.interface";
 import { ITicket } from "./ticket.interface";
 import { ITicketType } from "./ticket-type.interface";
@@ -37,6 +37,7 @@ export type {
   IApiResponse,
   IAuthTokens,
   ICategory,
+  ICreateLocationPayload,
   ICreateOrganizerPayload,
   EventPeriod,
   EventPublication,

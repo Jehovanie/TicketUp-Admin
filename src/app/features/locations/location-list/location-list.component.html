@@ -1,0 +1,101 @@
+<div class="w-full h-full flex flex-col bg-gray-50">
+  <header class="bg-white border-b border-gray-200 px-6 py-5">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-start gap-4">
+        <span class="hidden sm:flex h-12 w-12 rounded-xl bg-primary-50 text-primary-700 items-center justify-center flex-shrink-0">
+          <mat-icon class="!w-6 !h-6 !text-2xl">place</mat-icon>
+        </span>
+        <div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Lieux</h1>
+            <span
+              *ngIf="!isLoading() && !error() && locations().length > 0"
+              class="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-xs font-semibold ring-1 ring-primary-100"
+            >
+              {{ locations().length }}
+            </span>
+          </div>
+          <p class="text-sm text-gray-500 mt-1">Les salles proposées à toutes les organisations pour leurs événements</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="loadLocations()"
+          [disabled]="isLoading()"
+          matTooltip="Actualiser la liste"
+          aria-label="Actualiser la liste"
+          class="inline-flex items-center justify-center h-10 w-10 rounded-lg border border-gray-200 text-gray-500 bg-white hover:bg-gray-50 hover:text-primary-700 disabled:opacity-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        >
+          <mat-icon class="!w-5 !h-5 !text-xl" [class.animate-spin]="isLoading()">refresh</mat-icon>
+        </button>
+        <button
+          *ngIf="canCreate && !isCreating()"
+          type="button"
+          (click)="isCreating.set(true)"
+          class="inline-flex items-center justify-center gap-2 bg-primary text-white px-5 h-10 rounded-lg font-medium text-sm hover:bg-primary-800 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        >
+          <mat-icon class="!w-5 !h-5 !text-xl">add</mat-icon>
+          Nouveau lieu
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-6 space-y-4">
+    <section *ngIf="canCreate && isCreating()" class="bg-white rounded-xl border border-gray-200 p-6">
+      <h2 class="font-semibold text-gray-900 mb-5">Nouveau lieu</h2>
+      <app-location-form (created)="onCreated($event)" (cancelled)="isCreating.set(false)"></app-location-form>
+    </section>
+
+    <div *ngIf="isLoading()" class="py-16 flex items-center justify-center">
+      <app-loading></app-loading>
+    </div>
+
+    <div *ngIf="!isLoading() && error()" class="max-w-sm mx-auto text-center bg-white border border-gray-200 rounded-xl p-8 shadow-sm">
+      <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger-50 text-danger-600">
+        <mat-icon class="!w-6 !h-6 !text-2xl">error_outline</mat-icon>
+      </span>
+      <p class="mt-4 text-sm text-gray-700">{{ error() }}</p>
+      <button
+        type="button"
+        (click)="loadLocations()"
+        class="mt-5 inline-flex items-center justify-center bg-primary text-white px-5 h-10 rounded-lg font-medium text-sm hover:bg-primary-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+      >
+        Réessayer
+      </button>
+    </div>
+
+    <ng-container *ngIf="!isLoading() && !error()">
+      <input
+        *ngIf="locations().length > 0"
+        type="search"
+        aria-label="Rechercher un lieu"
+        placeholder="Rechercher par nom…"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+        class="w-full max-w-md h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+      />
+
+      <p *ngIf="filteredLocations().length === 0" class="py-12 text-center text-sm text-gray-500">
+        {{ locations().length === 0 ? 'Aucun lieu enregistré.' : 'Aucun lieu ne correspond à votre recherche.' }}
+      </p>
+
+      <ul *ngIf="filteredLocations().length > 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <li
+          *ngFor="let location of filteredLocations()"
+          class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex items-center gap-3"
+        >
+          <span class="flex h-11 w-11 rounded-xl bg-primary-50 text-primary-700 items-center justify-center flex-shrink-0">
+            <mat-icon>place</mat-icon>
+          </span>
+          <div class="min-w-0">
+            <h2 class="font-semibold text-gray-900 truncate" [title]="location.name">{{ location.name }}</h2>
+            <p class="text-sm text-gray-500">{{ location.size | number:'1.0-0' }} places</p>
+          </div>
+        </li>
+      </ul>
+    </ng-container>
+  </div>
+</div>

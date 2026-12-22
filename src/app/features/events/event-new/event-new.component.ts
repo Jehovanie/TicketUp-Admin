@@ -1,6 +1,7 @@
 import { EVENT_IMAGE_RULES, ICategory, IEvent } from '@/app/_core/model';
 import { ILocation } from '@/app/_core/model/location.interface';
 import { IOrganizer } from '@/app/_core/model/organizer.interface';
+import { AuthService } from '@/app/_core/services/auth/auth.service';
 import { CategoryService } from '@/app/_core/services/category/category.service';
 import { EventsService } from '@/app/_core/services/events/events.service';
 import { LocationService } from '@/app/_core/services/location/location.service';
@@ -10,6 +11,7 @@ import {
   SearchSelectComponent,
   SearchSelectOption,
 } from '@/app/_shared/components/search-select/search-select.component';
+import { LocationFormComponent } from '@/app/_shared/components/location-form/location-form.component';
 import { AriaryPipe } from '@/app/_shared/pipes/ariary.pipe';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -47,6 +49,7 @@ type ChecklistItem = {
     FormsModule,
     BtnLoadingComponent,
     SearchSelectComponent,
+    LocationFormComponent,
     RouterLink,
     MatIconModule,
     AriaryPipe,
@@ -67,9 +70,8 @@ export class EventNewComponent implements OnInit, OnDestroy {
     /** Dans l'ordre d'envoi : la première est l'image principale. */
     images: WritableSignal<ImageDraft[]>;
 
+    /** L'API n'accepte qu'un lieu existant : un nouveau est d'abord créé à part. */
     locationId: WritableSignal<number | null>;
-    locationName: WritableSignal<string | null>;
-    locationSize: WritableSignal<number | null>;
 
     categoryId: WritableSignal<number | null>;
     categoryName: WritableSignal<string | null>;
@@ -96,7 +98,7 @@ export class EventNewComponent implements OnInit, OnDestroy {
     tickets: Signal<boolean>;
   };
 
-  readonly isCreateNewLocation = signal(false);
+  readonly isCreatingLocation = signal(false);
   readonly isCreateNewCategory = signal(false);
 
   /** Passe à `true` à la première tentative d'envoi : on n'accuse pas l'utilisateur avant. */
@@ -152,6 +154,7 @@ export class EventNewComponent implements OnInit, OnDestroy {
     private categoryService: CategoryService,
     private organizerService: OrganizerService,
     private locationService: LocationService,
+    private auth: AuthService,
     private router: Router,
     private notification: NotificationService
   ) {}
@@ -167,8 +170,6 @@ export class EventNewComponent implements OnInit, OnDestroy {
       tickets: signal<TicketDraft[]>([]),
 
       locationId: signal<number | null>(null),
-      locationName: signal<string | null>(null),
-      locationSize: signal<number | null>(null),
 
       categoryId: signal<number | null>(null),
       categoryName: signal<string | null>(null),
@@ -189,12 +190,7 @@ export class EventNewComponent implements OnInit, OnDestroy {
         }
         return start.length === 0 || new Date(end) > new Date(start);
       }),
-      location: computed(() =>
-        this.isCreateNewLocation()
-          ? (this.event.locationName() ?? '').trim().length > 0 &&
-            (this.event.locationSize() ?? 0) > 0
-          : this.event.locationId() !== null
-      ),
+      location: computed(() => this.event.locationId() !== null),
       category: computed(() =>
         this.isCreateNewCategory()
           ? (this.event.categoryName() ?? '').trim().length > 0
@@ -266,16 +262,13 @@ export class EventNewComponent implements OnInit, OnDestroy {
     return prices.length > 0 ? Math.min(...prices) : null;
   });
 
-  /** Capacité du lieu retenu, qu'il soit existant ou en cours de création. */
-  readonly venueCapacity = computed<number | null>(() => {
-    if (this.isCreateNewLocation()) {
-      return this.event.locationSize();
-    }
-    const selected = this.locations().find(
-      (location) => +location.id === this.event.locationId()
-    );
-    return selected?.size ?? null;
-  });
+  /** Lieu retenu : sert à l'aperçu et au contrôle de capacité. */
+  readonly selectedLocation = computed<ILocation | null>(
+    () =>
+      this.locations().find((location) => +location.id === this.event.locationId()) ?? null
+  );
+
+  readonly venueCapacity = computed<number | null>(() => this.selectedLocation()?.size ?? null);
 
   /** Vendre plus de places que le lieu n'en contient : à signaler, sans bloquer. */
   readonly isOverCapacity = computed(() => {
@@ -285,17 +278,20 @@ export class EventNewComponent implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------- Sélections
 
-  /**
-   * Recopie le lieu choisi dans le brouillon. Sans ça, le payload partait avec
-   * `name: null` et `size: NaN`.
-   */
   onSelectLocation(value: string) {
-    const locationId = value ? +value : null;
-    this.event.locationId.set(locationId);
+    this.event.locationId.set(value ? +value : null);
+  }
 
-    const selected = this.locations().find((location) => +location.id === locationId);
-    this.event.locationName.set(selected?.name ?? null);
-    this.event.locationSize.set(selected?.size ?? null);
+  /** Les lieux sont communs à toute la plateforme : tout le monde ne peut pas en créer. */
+  get canCreateLocation(): boolean {
+    return this.auth.canManageLocations();
+  }
+
+  /** Le lieu est déjà enregistré à ce stade : on l'ajoute à la liste et on le retient. */
+  onLocationCreated(location: ILocation) {
+    this.locations.update((all) => [...all, location]);
+    this.event.locationId.set(+location.id);
+    this.isCreatingLocation.set(false);
   }
 
   onSelectCategory(value: string) {
@@ -312,13 +308,6 @@ export class EventNewComponent implements OnInit, OnDestroy {
   }
 
   /** Bascule « choisir » / « créer » en repartant d'un état propre. */
-  toggleCreateLocation() {
-    this.isCreateNewLocation.update((value) => !value);
-    this.event.locationId.set(null);
-    this.event.locationName.set(null);
-    this.event.locationSize.set(null);
-  }
-
   toggleCreateCategory() {
     this.isCreateNewCategory.update((value) => !value);
     this.event.categoryId.set(null);
@@ -461,11 +450,8 @@ export class EventNewComponent implements OnInit, OnDestroy {
   // ----------------------------------------------------------------- Envoi
 
   createDataMapping(): IEvent {
-    const location = {
-      id: this.event.locationId(),
-      name: this.event.locationName(),
-      size: Number(this.event.locationSize() ?? 0),
-    };
+    // Le lieu doit exister : l'API répond `400` sans `location.id` valide.
+    const location = { id: this.event.locationId() };
 
     const category = {
       id: this.event.categoryId(),

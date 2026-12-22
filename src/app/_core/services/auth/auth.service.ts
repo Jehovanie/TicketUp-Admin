@@ -27,6 +27,9 @@ const USER_KEY = 'ticketup.admin.user';
 /** Rôle global côté API (`User::ROLE_SUPER_ADMIN`). */
 export const ROLE_SUPER_ADMIN = 'ROLE_SUPER_ADMIN';
 
+/** Responsable des lieux de la plateforme (`User::ROLE_ADMIN_LOCATION_PLATEFORME`). */
+export const ROLE_ADMIN_LOCATION = 'ROLE_USER_ADMIN_LOCATION_PLATEFORME';
+
 /**
  * Authentification par JWT.
  *
@@ -52,6 +55,16 @@ export class AuthService extends AppService {
    */
   readonly isSuperAdmin = computed(() =>
     (this.currentUser()?.roles ?? []).includes(ROLE_SUPER_ADMIN)
+  );
+
+  /**
+   * Droit de créer un lieu. `/user/me` ne renvoie que les rôles posés sur le
+   * compte, sans ceux hérités : la hiérarchie de l'API est reproduite ici.
+   */
+  readonly canManageLocations = computed(
+    () =>
+      this.isSuperAdmin() ||
+      (this.currentUser()?.roles ?? []).includes(ROLE_ADMIN_LOCATION)
   );
 
   /** Renouvellement en cours, partagé pour ne pas le déclencher en parallèle. */

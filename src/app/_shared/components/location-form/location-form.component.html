@@ -1,0 +1,72 @@
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <div class="sm:col-span-2">
+    <label for="locationFormName" class="block text-sm font-medium text-gray-700 mb-1.5">
+      Nom du lieu <span class="text-danger-500">*</span>
+    </label>
+    <input
+      id="locationFormName"
+      type="text"
+      [attr.maxlength]="nameMaxLength"
+      placeholder="Ex : Palais des Sports Mahamasina"
+      [value]="name()"
+      (input)="name.set($any($event.target).value)"
+      (keydown.enter)="onEnter($event)"
+      [class.border-danger-500]="submitted() && !isValidName()"
+      class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+    />
+    <p *ngIf="submitted() && !isValidName()" class="mt-1.5 flex items-center gap-1 text-xs text-danger-600">
+      <mat-icon class="!w-3.5 !h-3.5 !text-sm">error_outline</mat-icon>
+      Le nom est obligatoire ({{ nameMaxLength }} caractères maximum).
+    </p>
+  </div>
+
+  <div>
+    <label for="locationFormSize" class="block text-sm font-medium text-gray-700 mb-1.5">
+      Capacité <span class="text-danger-500">*</span>
+    </label>
+    <input
+      id="locationFormSize"
+      type="number"
+      min="1"
+      step="1"
+      placeholder="Ex : 5000"
+      [value]="size()"
+      (input)="size.set($any($event.target).value)"
+      (keydown.enter)="onEnter($event)"
+      [class.border-danger-500]="submitted() && !isValidSize()"
+      class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
+    />
+    <p *ngIf="submitted() && !isValidSize()" class="mt-1.5 flex items-center gap-1 text-xs text-danger-600">
+      <mat-icon class="!w-3.5 !h-3.5 !text-sm">error_outline</mat-icon>
+      Indiquez un nombre entier de places valide.
+    </p>
+  </div>
+</div>
+
+<p *ngIf="submitError()" role="alert" class="mt-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+  <mat-icon class="!w-5 !h-5 !text-xl flex-shrink-0">error_outline</mat-icon>
+  <span>{{ submitError() }}</span>
+</p>
+
+<div class="mt-4 flex items-center justify-end gap-2">
+  <button
+    type="button"
+    (click)="cancelled.emit()"
+    [disabled]="isSubmitting()"
+    class="inline-flex items-center justify-center h-10 px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+  >
+    Annuler
+  </button>
+  <button
+    type="button"
+    (click)="submit()"
+    [disabled]="isSubmitting()"
+    class="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+  >
+    <app-btn-loading *ngIf="isSubmitting()"></app-btn-loading>
+    <ng-container *ngIf="!isSubmitting()">
+      <mat-icon class="!w-5 !h-5 !text-xl">check</mat-icon>
+      Créer le lieu
+    </ng-container>
+  </button>
+</div>

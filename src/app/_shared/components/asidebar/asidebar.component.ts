@@ -53,6 +53,7 @@ export class AsidebarComponent {
       title: 'Gestion',
       links: [
         { label: 'Organisateurs', icon: 'groups', route: '/organizers' },
+        { label: 'Lieux', icon: 'place', route: '/locations' },
         { label: 'Utilisateurs', icon: 'person', route: '/users' },
         { label: 'Tickets & ventes', icon: 'confirmation_number', route: '/tickets' },
         { label: 'Paiements', icon: 'payments', route: '/payments' },

@@ -268,33 +268,29 @@
               <span class="flex h-7 w-7 items-center justify-center rounded-full bg-primary-50 text-primary-700 text-xs font-bold flex-shrink-0">3</span>
               <div>
                 <h2 class="font-semibold text-gray-900">Lieu</h2>
-                <p class="text-xs text-gray-500">Salle existante ou nouvelle adresse</p>
+                <p class="text-xs text-gray-500">Salle où se tient l'événement</p>
               </div>
             </div>
 
-            <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1 text-xs font-medium">
-              <button
-                type="button"
-                (click)="isCreateNewLocation() && toggleCreateLocation()"
-                class="px-3 h-8 rounded-md transition-colors"
-                [ngClass]="!isCreateNewLocation() ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
-              >
-                Lieu existant
-              </button>
-              <button
-                type="button"
-                (click)="!isCreateNewLocation() && toggleCreateLocation()"
-                class="px-3 h-8 rounded-md transition-colors"
-                [ngClass]="isCreateNewLocation() ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
-              >
-                Nouveau lieu
-              </button>
-            </div>
+            <button
+              *ngIf="canCreateLocation && !isCreatingLocation()"
+              type="button"
+              (click)="isCreatingLocation.set(true)"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-primary-700 hover:bg-primary-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              <mat-icon class="!w-4 !h-4 !text-base">add</mat-icon>
+              Nouveau lieu
+            </button>
           </div>
 
           <div class="mt-5">
-            <!-- Lieu existant -->
-            <div *ngIf="!isCreateNewLocation()">
+            <app-location-form
+              *ngIf="isCreatingLocation()"
+              (created)="onLocationCreated($event)"
+              (cancelled)="isCreatingLocation.set(false)"
+            ></app-location-form>
+
+            <div *ngIf="!isCreatingLocation()">
               <label class="block text-sm font-medium text-gray-700 mb-1.5">
                 Choisir un lieu <span class="text-danger-500">*</span>
               </label>
@@ -310,42 +306,14 @@
               <p *ngIf="venueCapacity() as capacity" class="mt-1.5 text-xs text-gray-500">
                 Capacité de la salle : <span class="font-medium text-gray-700">{{ capacity | number:'1.0-0' }}</span> places
               </p>
-            </div>
-
-            <!-- Nouveau lieu -->
-            <div *ngIf="isCreateNewLocation()" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="sm:col-span-2">
-                <label for="locationName" class="block text-sm font-medium text-gray-700 mb-1.5">
-                  Nom du lieu <span class="text-danger-500">*</span>
-                </label>
-                <input
-                  id="locationName"
-                  type="text"
-                  placeholder="Ex : Palais des Sports Mahamasina"
-                  [value]="event.locationName() || ''"
-                  (input)="event.locationName.set($any($event.target).value)"
-                  class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-                />
-              </div>
-              <div>
-                <label for="locationSize" class="block text-sm font-medium text-gray-700 mb-1.5">
-                  Capacité <span class="text-danger-500">*</span>
-                </label>
-                <input
-                  id="locationSize"
-                  type="number"
-                  min="1"
-                  placeholder="0"
-                  [value]="event.locationSize() ?? ''"
-                  (input)="event.locationSize.set(+$any($event.target).value)"
-                  class="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-                />
-              </div>
+              <p *ngIf="!canCreateLocation" class="mt-1.5 text-xs text-gray-500">
+                Lieu absent de la liste ? Demandez son ajout au responsable des lieux de la plateforme.
+              </p>
             </div>
 
             <p *ngIf="submitted() && !isValidEvent.location()" class="mt-1.5 flex items-center gap-1 text-xs text-danger-600">
               <mat-icon class="!w-3.5 !h-3.5 !text-sm">error_outline</mat-icon>
-              Sélectionnez un lieu ou renseignez son nom et sa capacité.
+              {{ isCreatingLocation() ? 'Créez le lieu, ou annulez pour en choisir un.' : 'Sélectionnez un lieu.' }}
             </p>
           </div>
         </section>
@@ -573,7 +541,7 @@
               </p>
               <p class="flex items-start gap-2.5 text-sm leading-5 text-gray-500">
                 <mat-icon class="!w-4 !h-4 !text-base text-gray-400 flex-shrink-0 mt-0.5">place</mat-icon>
-                <span class="truncate">{{ event.locationName() || 'Lieu à définir' }}</span>
+                <span class="truncate">{{ selectedLocation()?.name || 'Lieu à définir' }}</span>
               </p>
             </div>
 

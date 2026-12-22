@@ -40,6 +40,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/organizers/organizers.routes').then(m => m.ORGANIZERS_ROUTES)
       },
       {
+        path: 'locations',
+        loadChildren: () => import('./features/locations/locations.routes').then(m => m.LOCATIONS_ROUTES)
+      },
+      {
         // URL inconnue d'un utilisateur connecté : on garde la barre latérale
         // pour qu'il reste dans l'application au lieu d'être renvoyé ailleurs.
         path: '**',
